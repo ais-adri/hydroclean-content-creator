@@ -58,6 +58,13 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     cardTpl: $("card-template"),
     editorTpl: $("editor-template"),
     exportCsv: $("export-csv"),
+    exportZip: $("export-zip"),
+    dialog: $("slide-dialog"),
+    dialogNo: $("slide-dialog-no"),
+    dialogTitle: $("slide-dialog-title"),
+    dialogClose: $("slide-dialog-close"),
+    dialogZip: $("slide-dialog-zip"),
+    strip: $("slide-strip"),
   };
 
   // ---------- Penyimpanan di browser ----------
@@ -198,6 +205,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     capBtn.addEventListener("click", () =>
       copyText(capBtn, `${d.caption}\n\n${mergeTags(d.hashtags).join(" ")}`, "Salin caption"),
     );
+    node.querySelector(".slides-btn").addEventListener("click", () => openSlides(d, no));
     node.querySelector(".edit-btn").addEventListener("click", () => {
       const editor = renderEditor(d, no, gi, di);
       node.replaceWith(editor);
@@ -379,7 +387,90 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
   }
 
   function updateExport() {
-    el.exportCsv.disabled = running > 0 || allDrafts().length === 0;
+    const off = running > 0 || allDrafts().length === 0;
+    el.exportCsv.disabled = off;
+    el.exportZip.disabled = off || zipping;
+  }
+
+  // ---------- Gambar slide ----------
+  let zipping = false;
+  let dialogDraft = null;
+
+  function brandName() {
+    return state.brief.nama || "HydroClean Indonesia";
+  }
+
+  function draftFolder(d, no) {
+    return `${String(no).padStart(2, "0")}-${SlideMaker.slug(d.judul)}`;
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  function openSlides(d, no) {
+    dialogDraft = { d, no };
+    el.dialogNo.textContent = `Draf #${no}`;
+    el.dialogTitle.textContent = d.judul;
+    el.strip.replaceChildren();
+    const canvases = SlideMaker.renderSlides(d, brandName());
+    const folder = draftFolder(d, no);
+    canvases.forEach((c, i) => {
+      const a = document.createElement("a");
+      a.href = c.toDataURL("image/png");
+      a.download = `${folder}-slide-${i + 1}.png`;
+      a.title = `Unduh slide ${i + 1}`;
+      const img = document.createElement("img");
+      img.src = a.href;
+      img.alt = `Slide ${i + 1}: ${d.slides[i] || d.judul}`;
+      a.appendChild(img);
+      el.strip.appendChild(a);
+    });
+    if (typeof el.dialog.showModal === "function") el.dialog.showModal();
+    else el.dialog.setAttribute("open", "");
+  }
+
+  async function zipDrafts(list, filename, btn) {
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = "Menyiapkan gambar…";
+    try {
+      const files = [];
+      for (const { d, no } of list) {
+        const canvases = SlideMaker.renderSlides(d, brandName());
+        const folder = draftFolder(d, no);
+        for (let i = 0; i < canvases.length; i++) {
+          const data = await SlideMaker.canvasToBytes(canvases[i]);
+          files.push({ name: list.length > 1 ? `${folder}/slide-${i + 1}.png` : `${folder}-slide-${i + 1}.png`, data });
+        }
+      }
+      downloadBlob(SlideMaker.makeZip(files), filename);
+      btn.textContent = "Terunduh ✓";
+    } catch {
+      btn.textContent = "Gagal, coba lagi";
+    }
+    setTimeout(() => {
+      btn.textContent = label;
+      btn.disabled = false;
+      updateExport();
+    }, 1800);
+  }
+
+  function exportAllImages() {
+    let no = 1;
+    const list = allDrafts().map((d) => ({ d, no: no++ }));
+    const today = new Date().toISOString().slice(0, 10);
+    zipping = true;
+    zipDrafts(list, `slide-carousel-hydroclean-${today}.zip`, el.exportZip).finally(() => {
+      zipping = false;
+    });
   }
 
   function csvCell(v) {
@@ -522,6 +613,16 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
   // ---------- Event ----------
   el.generate.addEventListener("click", onGenerate);
   el.exportCsv.addEventListener("click", exportCsv);
+  el.exportZip.addEventListener("click", exportAllImages);
+  el.dialogClose.addEventListener("click", () => el.dialog.close());
+  el.dialog.addEventListener("click", (e) => {
+    if (e.target === el.dialog) el.dialog.close();
+  });
+  el.dialogZip.addEventListener("click", () => {
+    if (!dialogDraft) return;
+    const { d, no } = dialogDraft;
+    zipDrafts([{ d, no }], `${draftFolder(d, no)}.zip`, el.dialogZip);
+  });
   el.resetBrief.addEventListener("click", () => {
     const arsip = el.arsip.value;
     state.brief = { ...DEFAULT_BRIEF };

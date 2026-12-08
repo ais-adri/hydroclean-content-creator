@@ -97,9 +97,12 @@
       <div class="results-head">
         <div>
           <h2 id="hasil-judul">Draf kamu</h2>
-          <p class="hint">Klik <strong>Edit</strong> untuk merapikan draf. Setelah siap, unduh CSV lalu buka di Google Sheets (<em>File → Impor → Upload</em>). File yang sama juga bisa dipakai di Canva Bulk Create.</p>
+          <p class="hint">Klik <strong>Edit</strong> untuk merapikan draf. Setelah siap, klik <strong>Lihat slide</strong> untuk melihat desainnya, atau unduh semua gambar sekaligus (ZIP berisi PNG 1080×1350, siap unggah ke Instagram). Teksnya juga bisa diunduh sebagai CSV untuk Google Sheets.</p>
         </div>
-        <button type="button" class="primary" id="export-csv" disabled>Unduh CSV</button>
+        <div class="export-actions">
+          <button type="button" class="ghost" id="export-csv" disabled>Unduh CSV</button>
+          <button type="button" class="primary" id="export-zip" disabled>Unduh semua gambar</button>
+        </div>
       </div>
       <div id="groups"></div>
     </section>
@@ -125,6 +128,7 @@
         <p class="tags"></p>
       </div>
       <div class="card-actions">
+        <button type="button" class="primary small slides-btn">Lihat slide</button>
         <button type="button" class="ghost edit-btn">Edit</button>
         <button type="button" class="ghost copy-caption-btn">Salin caption</button>
         <button type="button" class="ghost copy-btn">Salin draf</button>
@@ -163,6 +167,22 @@
     </article>
   </template>
 
+  <dialog id="slide-dialog" aria-labelledby="slide-dialog-title">
+    <div class="dialog-head">
+      <div>
+        <p class="eyebrow" id="slide-dialog-no"></p>
+        <h2 id="slide-dialog-title"></h2>
+      </div>
+      <button type="button" class="ghost" id="slide-dialog-close" aria-label="Tutup">Tutup ✕</button>
+    </div>
+    <div class="slide-strip" id="slide-strip"></div>
+    <div class="dialog-actions">
+      <p class="hint">Klik gambar untuk mengunduh satu slide.</p>
+      <button type="button" class="primary" id="slide-dialog-zip">Unduh slide draf ini</button>
+    </div>
+  </dialog>
+
+  <script src="/slides.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
