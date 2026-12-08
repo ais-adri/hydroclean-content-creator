@@ -53,6 +53,14 @@ Prinsip isi:
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/health") {
+      // Cek cepat: apakah server hidup dan API key sudah dipasang (isi key tidak pernah ditampilkan).
+      return json({
+        ok: true,
+        apiKeyTerpasang: Boolean(env.ANTHROPIC_API_KEY),
+        modeUji: env.MOCK_MODE === "1",
+      });
+    }
     if (url.pathname === "/api/generate") {
       if (request.method !== "POST") {
         return json({ error: "Metode tidak didukung." }, 405);
