@@ -1,0 +1,388 @@
+(() => {
+  "use strict";
+
+  const TOTAL_DRAF = 12;
+  const STORE_KEY = "hydroclean-draf-v1";
+
+  const DEFAULT_BRIEF = {
+    nama: "HydroClean Indonesia",
+    hashtagTetap: "",
+    dna:
+      "Rest, assured. Rumah bersih dan sehat tanpa repot. Keluarga bisa benar-benar istirahat karena tahu rumahnya ditangani tim profesional yang teliti, aman, dan bisa dipercaya.",
+    audiens:
+      "Mayoritas ibu protektif usia 25–45 tahun di kota besar yang sangat menjaga kesehatan anak dan keluarganya. Punya bayi/balita, anak yang sering main di lantai, sofa, dan kasur, hewan peliharaan, atau anggota keluarga dengan alergi. Waktunya terbatas, teliti memilih jasa yang masuk ke rumah, dan ingin tahu bahan serta prosesnya aman untuk anak.",
+    tone:
+      "Tenang, hangat, dan meyakinkan, seperti teman yang paham soal kebersihan. Memvalidasi kekhawatiran ibu tanpa menakut-nakuti atau membuat merasa bersalah. Jelas, praktis, menyapa dengan \"kamu\". Tidak lebay, tidak menghakimi, dan tidak membuat klaim yang tidak bisa dibuktikan.",
+    pilar: [
+      "Edukasi rumah sehat untuk anak & keluarga",
+      "Tips perawatan praktis di rumah",
+      "Di balik layar: proses & standar kerja HydroClean",
+      "Cerita pelanggan & momen tenang di rumah",
+    ].join("\n"),
+  };
+
+  const CONTOH_ARSIP = `[Potongan artikel blog lama: "Kenapa Kasur Perlu Dicuci, Bukan Cuma Ganti Sprei"]
+Sprei memang rutin diganti, tapi kasur di bawahnya jarang tersentuh. Setiap malam, keringat, sel kulit mati, dan remah makanan bisa meresap ke dalam busa dan kain kasur. Lama-lama, kasur jadi tempat nyaman bagi tungau debu, yang dikenal sebagai salah satu pemicu bersin dan gatal pada orang yang alergi. Anak-anak, yang suka melompat dan berguling di kasur, ikut menghirup debu yang terangkat. Menjemur kasur membantu, tapi tidak mengangkat kotoran yang sudah masuk ke lapisan dalam.
+
+[Caption lama, jarang diunggah ulang]
+Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kucing rebahan. Kapan terakhir kali sofamu dibersihkan sampai ke dalam? 🛋️
+
+[Catatan ide yang belum jadi konten]
+- Bandingkan: vakum biasa vs cuci ekstraksi, kenapa hasilnya beda
+- Checklist sebelum teknisi datang (singkirkan mainan kecil, amankan hewan peliharaan)
+- Pertanyaan yang sering ditanya ibu: "Aman nggak buat bayi?", "Berapa lama keringnya?", "Bau nggak?"
+- Cerita pelanggan: ibu yang anaknya sering bersin pagi hari, merasa lebih tenang setelah kasur dan karpet dibersihkan
+- Tips sehari-hari: tutup kasur dengan pelindung, vakum karpet seminggu sekali, jangan biarkan tumpahan susu mengering
+- Konten "sehari bersama teknisi HydroClean": dari datang, cek kondisi, sampai serah terima
+- Karpet ruang bermain anak: kotor yang tidak kelihatan`;
+
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    nama: $("nama"),
+    hashtagTetap: $("hashtag-tetap"),
+    dna: $("dna"),
+    audiens: $("audiens"),
+    tone: $("tone"),
+    pilar: $("pilar"),
+    pilarInfo: $("pilar-info"),
+    arsip: $("arsip"),
+    arsipInfo: $("arsip-info"),
+    generate: $("generate"),
+    status: $("status"),
+    formError: $("form-error"),
+    hasil: $("hasil"),
+    groups: $("groups"),
+    resetBrief: $("reset-brief"),
+    contohArsip: $("contoh-arsip"),
+    cardTpl: $("card-template"),
+  };
+
+  // ---------- Penyimpanan di browser ----------
+  let state = { brief: { ...DEFAULT_BRIEF }, arsip: "", groups: [] };
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null");
+      if (saved && typeof saved === "object") {
+        state.brief = { ...DEFAULT_BRIEF, ...(saved.brief || {}) };
+        state.arsip = typeof saved.arsip === "string" ? saved.arsip : "";
+        state.groups = Array.isArray(saved.groups)
+          ? saved.groups.filter((g) => g.status === "done")
+          : [];
+      }
+    } catch {
+      /* abaikan data rusak */
+    }
+  }
+
+  function save() {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } catch {
+      /* penyimpanan penuh atau diblokir: aplikasi tetap jalan */
+    }
+  }
+
+  function readForm() {
+    state.brief = {
+      nama: el.nama.value.trim(),
+      hashtagTetap: el.hashtagTetap.value.trim(),
+      dna: el.dna.value.trim(),
+      audiens: el.audiens.value.trim(),
+      tone: el.tone.value.trim(),
+      pilar: el.pilar.value,
+    };
+    state.arsip = el.arsip.value;
+  }
+
+  function fillForm() {
+    el.nama.value = state.brief.nama;
+    el.hashtagTetap.value = state.brief.hashtagTetap;
+    el.dna.value = state.brief.dna;
+    el.audiens.value = state.brief.audiens;
+    el.tone.value = state.brief.tone;
+    el.pilar.value = state.brief.pilar;
+    el.arsip.value = state.arsip;
+    updateMeta();
+  }
+
+  // ---------- Pembagian draf per pilar ----------
+  function pilarList() {
+    return el.pilar.value
+      .split("\n")
+      .map((p) => p.replace(/^[-•*\d.)\s]+/, "").trim())
+      .filter(Boolean)
+      .slice(0, TOTAL_DRAF);
+  }
+
+  function distribute(pilars) {
+    const base = Math.floor(TOTAL_DRAF / pilars.length);
+    const extra = TOTAL_DRAF % pilars.length;
+    return pilars.map((p, i) => ({ pilar: p, jumlah: base + (i < extra ? 1 : 0) }));
+  }
+
+  function updateMeta() {
+    const pilars = pilarList();
+    if (pilars.length === 0) {
+      el.pilarInfo.textContent = "Isi minimal satu pilar.";
+    } else {
+      const counts = distribute(pilars).map((d) => d.jumlah);
+      const same = counts.every((c) => c === counts[0]);
+      el.pilarInfo.textContent = same
+        ? `${pilars.length} pilar × ${counts[0]} draf = ${TOTAL_DRAF} draf`
+        : `${pilars.length} pilar, masing-masing ${counts.join(" / ")} draf`;
+    }
+    const n = el.arsip.value.length;
+    el.arsipInfo.textContent = `${n.toLocaleString("id-ID")} / 40.000 karakter`;
+    el.arsipInfo.classList.toggle("over", n >= 40000);
+  }
+
+  // ---------- Tampilan hasil ----------
+  function fixedTags() {
+    return (state.brief.hashtagTetap || "")
+      .split(/[\s,]+/)
+      .map((t) => t.replace(/^#*/, ""))
+      .filter(Boolean)
+      .map((t) => `#${t}`);
+  }
+
+  function mergeTags(aiTags) {
+    const seen = new Set();
+    const out = [];
+    for (const t of [...fixedTags(), ...(aiTags || [])]) {
+      const k = t.toLowerCase();
+      if (!seen.has(k)) {
+        seen.add(k);
+        out.push(t);
+      }
+    }
+    return out;
+  }
+
+  function draftToText(d) {
+    const lines = [d.judul, ""];
+    d.slides.forEach((s, i) => lines.push(`Slide ${i + 1}: ${s}`));
+    lines.push("", "Caption:", d.caption, "", mergeTags(d.hashtags).join(" "));
+    return lines.join("\n");
+  }
+
+  function renderCard(d, no) {
+    const node = el.cardTpl.content.firstElementChild.cloneNode(true);
+    node.querySelector(".card-no").textContent = `#${no}`;
+    node.querySelector(".card-title").textContent = d.judul;
+    const ol = node.querySelector(".slides");
+    for (const s of d.slides) {
+      const li = document.createElement("li");
+      li.textContent = s;
+      ol.appendChild(li);
+    }
+    node.querySelector(".caption").textContent = d.caption;
+    node.querySelector(".tags").textContent = mergeTags(d.hashtags).join(" ");
+    const btn = node.querySelector(".copy-btn");
+    btn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(draftToText(d));
+        btn.textContent = "Tersalin ✓";
+      } catch {
+        btn.textContent = "Gagal menyalin";
+      }
+      setTimeout(() => (btn.textContent = "Salin draf"), 1800);
+    });
+    return node;
+  }
+
+  function skeletonCard() {
+    const div = document.createElement("div");
+    div.className = "card skeleton";
+    div.setAttribute("aria-hidden", "true");
+    div.innerHTML = '<div class="bar short"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>';
+    return div;
+  }
+
+  function render() {
+    el.groups.replaceChildren();
+    if (state.groups.length === 0) {
+      el.hasil.hidden = true;
+      return;
+    }
+    el.hasil.hidden = false;
+    let no = 1;
+    state.groups.forEach((g, gi) => {
+      const section = document.createElement("section");
+      section.className = "group";
+      const head = document.createElement("div");
+      head.className = "group-head";
+      const h3 = document.createElement("h3");
+      h3.textContent = g.pilar;
+      const info = document.createElement("span");
+      info.className = "group-state";
+      head.append(h3, info);
+      section.appendChild(head);
+
+      const cards = document.createElement("div");
+      cards.className = "cards";
+
+      if (g.status === "loading") {
+        info.textContent = `menulis ${g.jumlah} draf…`;
+        for (let i = 0; i < g.jumlah; i++) cards.appendChild(skeletonCard());
+        no += g.jumlah;
+      } else if (g.status === "error") {
+        info.textContent = "";
+        const box = document.createElement("div");
+        box.className = "group-error";
+        const p = document.createElement("p");
+        p.className = "error";
+        p.textContent = g.error;
+        const retry = document.createElement("button");
+        retry.type = "button";
+        retry.className = "ghost";
+        retry.textContent = "Coba lagi pilar ini";
+        retry.addEventListener("click", () => runGroups([gi]));
+        box.append(p, retry);
+        cards.appendChild(box);
+        no += g.jumlah;
+      } else {
+        info.textContent = `${g.drafts.length} draf`;
+        for (const d of g.drafts) cards.appendChild(renderCard(d, no++));
+      }
+      section.appendChild(cards);
+      el.groups.appendChild(section);
+    });
+  }
+
+  // ---------- Memanggil server ----------
+  let running = 0;
+
+  function setBusy() {
+    el.generate.disabled = running > 0;
+    const total = state.groups.length;
+    const done = state.groups.filter((g) => g.status === "done").length;
+    const failed = state.groups.filter((g) => g.status === "error").length;
+    if (running > 0) {
+      el.status.textContent = `Sedang menulis… ${done} dari ${total} pilar selesai.`;
+    } else if (total > 0 && failed > 0) {
+      el.status.textContent = `${done} dari ${total} pilar selesai. Ada yang gagal, coba lagi di bawah.`;
+    } else if (total > 0) {
+      const n = state.groups.reduce((s, g) => s + g.drafts.length, 0);
+      el.status.textContent = `Selesai: ${n} draf siap direview.`;
+    } else {
+      el.status.textContent = "";
+    }
+  }
+
+  async function runOne(gi) {
+    const g = state.groups[gi];
+    g.status = "loading";
+    g.error = "";
+    render();
+    running++;
+    setBusy();
+    try {
+      const res = await fetch("/api/generate", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          brief: {
+            nama: state.brief.nama,
+            dna: state.brief.dna,
+            audiens: state.brief.audiens,
+            tone: state.brief.tone,
+          },
+          pilar: g.pilar,
+          semuaPilar: state.groups.map((x) => x.pilar),
+          jumlah: g.jumlah,
+          arsip: state.arsip,
+        }),
+      });
+      let data = {};
+      try {
+        data = await res.json();
+      } catch {
+        /* respons bukan JSON */
+      }
+      if (!res.ok || !Array.isArray(data.drafts)) {
+        throw new Error(data.error || "Server tidak merespons dengan benar. Coba lagi.");
+      }
+      g.drafts = data.drafts;
+      g.status = "done";
+    } catch (err) {
+      g.status = "error";
+      g.error =
+        err instanceof TypeError
+          ? "Koneksi terputus. Periksa internet lalu coba lagi."
+          : err.message;
+    } finally {
+      running--;
+      save();
+      render();
+      setBusy();
+    }
+  }
+
+  function runGroups(indexes) {
+    indexes.forEach((gi) => runOne(gi));
+  }
+
+  function showFormError(msg) {
+    el.formError.textContent = msg;
+    el.formError.hidden = !msg;
+  }
+
+  function onGenerate() {
+    readForm();
+    const pilars = pilarList();
+    if (!state.brief.nama || !state.brief.dna || !state.brief.audiens || !state.brief.tone) {
+      return showFormError("Lengkapi dulu brand brief (nama, DNA, audiens, dan tone).");
+    }
+    if (pilars.length === 0) {
+      return showFormError("Isi minimal satu pilar konten.");
+    }
+    if (state.arsip.trim().length < 50) {
+      el.arsip.focus();
+      return showFormError("Tempel bahan arsip dulu (minimal beberapa kalimat), atau tekan \"Pakai contoh bahan\".");
+    }
+    showFormError("");
+    if (
+      state.groups.some((g) => g.status === "done") &&
+      !confirm("Draf yang sekarang akan diganti dengan 12 draf baru. Lanjutkan?")
+    ) {
+      return;
+    }
+    state.groups = distribute(pilars).map((d) => ({ ...d, status: "loading", drafts: [], error: "" }));
+    save();
+    render();
+    el.hasil.scrollIntoView({ behavior: "smooth", block: "start" });
+    runGroups(state.groups.map((_, i) => i));
+  }
+
+  // ---------- Event ----------
+  el.generate.addEventListener("click", onGenerate);
+  el.resetBrief.addEventListener("click", () => {
+    const arsip = el.arsip.value;
+    state.brief = { ...DEFAULT_BRIEF };
+    fillForm();
+    el.arsip.value = arsip;
+    readForm();
+    save();
+  });
+  el.contohArsip.addEventListener("click", () => {
+    if (el.arsip.value.trim() && !confirm("Ganti isi kotak arsip dengan contoh bahan?")) return;
+    el.arsip.value = CONTOH_ARSIP;
+    readForm();
+    updateMeta();
+    save();
+  });
+  for (const input of [el.nama, el.hashtagTetap, el.dna, el.audiens, el.tone, el.pilar, el.arsip]) {
+    input.addEventListener("input", () => {
+      readForm();
+      updateMeta();
+      save();
+    });
+  }
+  el.hashtagTetap.addEventListener("change", render);
+
+  load();
+  fillForm();
+  render();
+  setBusy();
+})();
