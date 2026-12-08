@@ -2,6 +2,7 @@
   "use strict";
 
   const TOTAL_DRAF = 12;
+  const MAX_SLIDE = 7;
   const STORE_KEY = "hydroclean-draf-v1";
 
   const DEFAULT_BRIEF = {
@@ -55,6 +56,8 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     resetBrief: $("reset-brief"),
     contohArsip: $("contoh-arsip"),
     cardTpl: $("card-template"),
+    editorTpl: $("editor-template"),
+    exportCsv: $("export-csv"),
   };
 
   // ---------- Penyimpanan di browser ----------
@@ -166,10 +169,21 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     return lines.join("\n");
   }
 
-  function renderCard(d, no) {
+  async function copyText(btn, text, label) {
+    try {
+      await navigator.clipboard.writeText(text);
+      btn.textContent = "Tersalin ✓";
+    } catch {
+      btn.textContent = "Gagal menyalin";
+    }
+    setTimeout(() => (btn.textContent = label), 1800);
+  }
+
+  function renderCard(d, no, gi, di) {
     const node = el.cardTpl.content.firstElementChild.cloneNode(true);
     node.querySelector(".card-no").textContent = `#${no}`;
     node.querySelector(".card-title").textContent = d.judul;
+    node.querySelector(".badge").hidden = !d.diedit;
     const ol = node.querySelector(".slides");
     for (const s of d.slides) {
       const li = document.createElement("li");
@@ -178,17 +192,110 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     }
     node.querySelector(".caption").textContent = d.caption;
     node.querySelector(".tags").textContent = mergeTags(d.hashtags).join(" ");
-    const btn = node.querySelector(".copy-btn");
-    btn.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(draftToText(d));
-        btn.textContent = "Tersalin ✓";
-      } catch {
-        btn.textContent = "Gagal menyalin";
-      }
-      setTimeout(() => (btn.textContent = "Salin draf"), 1800);
+    const copyBtn = node.querySelector(".copy-btn");
+    copyBtn.addEventListener("click", () => copyText(copyBtn, draftToText(d), "Salin draf"));
+    const capBtn = node.querySelector(".copy-caption-btn");
+    capBtn.addEventListener("click", () =>
+      copyText(capBtn, `${d.caption}\n\n${mergeTags(d.hashtags).join(" ")}`, "Salin caption"),
+    );
+    node.querySelector(".edit-btn").addEventListener("click", () => {
+      const editor = renderEditor(d, no, gi, di);
+      node.replaceWith(editor);
+      editor.querySelector(".ed-judul").focus();
     });
     return node;
+  }
+
+  function autoGrow(ta) {
+    ta.style.height = "auto";
+    ta.style.height = `${ta.scrollHeight + 2}px`;
+  }
+
+  function renderEditor(d, no, gi, di) {
+    const node = el.editorTpl.content.firstElementChild.cloneNode(true);
+    node.querySelector(".card-no").textContent = `#${no}`;
+    const judul = node.querySelector(".ed-judul");
+    const list = node.querySelector(".ed-slides");
+    const addBtn = node.querySelector(".ed-add-slide");
+    const caption = node.querySelector(".ed-caption");
+    const tags = node.querySelector(".ed-tags");
+    const err = node.querySelector(".ed-error");
+
+    judul.value = d.judul;
+    caption.value = d.caption;
+    tags.value = (d.hashtags || []).join(" ");
+
+    function refreshSlideControls() {
+      const items = list.querySelectorAll("li");
+      addBtn.hidden = items.length >= MAX_SLIDE;
+      items.forEach((li) => (li.querySelector(".ed-remove").hidden = items.length <= 1));
+    }
+
+    function addSlide(text) {
+      const li = document.createElement("li");
+      const ta = document.createElement("textarea");
+      ta.rows = 2;
+      ta.value = text;
+      ta.setAttribute("aria-label", "Teks slide");
+      ta.addEventListener("input", () => autoGrow(ta));
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "ed-remove";
+      rm.setAttribute("aria-label", "Hapus slide");
+      rm.textContent = "×";
+      rm.addEventListener("click", () => {
+        li.remove();
+        refreshSlideControls();
+      });
+      li.append(ta, rm);
+      list.appendChild(li);
+      requestAnimationFrame(() => autoGrow(ta));
+      refreshSlideControls();
+      return ta;
+    }
+
+    d.slides.forEach((s) => addSlide(s));
+    addBtn.addEventListener("click", () => addSlide("").focus());
+    requestAnimationFrame(() => autoGrow(caption));
+    caption.addEventListener("input", () => autoGrow(caption));
+
+    node.querySelector(".ed-cancel").addEventListener("click", () => {
+      node.replaceWith(renderCard(d, no, gi, di));
+    });
+
+    node.querySelector(".ed-save").addEventListener("click", () => {
+      const slides = [...list.querySelectorAll("textarea")].map((t) => t.value.trim()).filter(Boolean);
+      if (!judul.value.trim()) {
+        err.textContent = "Judul tidak boleh kosong.";
+        err.hidden = false;
+        return judul.focus();
+      }
+      if (slides.length === 0) {
+        err.textContent = "Isi minimal satu slide.";
+        err.hidden = false;
+        return;
+      }
+      const updated = {
+        judul: judul.value.trim(),
+        slides: slides.slice(0, MAX_SLIDE),
+        caption: caption.value.trim(),
+        hashtags: parseTags(tags.value),
+        diedit: true,
+      };
+      state.groups[gi].drafts[di] = updated;
+      save();
+      node.replaceWith(renderCard(updated, no, gi, di));
+    });
+
+    return node;
+  }
+
+  function parseTags(text) {
+    return (text || "")
+      .split(/[\s,]+/)
+      .map((t) => t.replace(/^#*/, ""))
+      .filter(Boolean)
+      .map((t) => `#${t}`);
   }
 
   function skeletonCard() {
@@ -199,55 +306,110 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     return div;
   }
 
+  function startNo(gi) {
+    let no = 1;
+    for (let i = 0; i < gi; i++) {
+      const g = state.groups[i];
+      no += g.status === "done" ? g.drafts.length : g.jumlah;
+    }
+    return no;
+  }
+
+  function buildGroup(gi) {
+    const g = state.groups[gi];
+    const section = document.createElement("section");
+    section.className = "group";
+    section.dataset.gi = String(gi);
+    const head = document.createElement("div");
+    head.className = "group-head";
+    const h3 = document.createElement("h3");
+    h3.textContent = g.pilar;
+    const info = document.createElement("span");
+    info.className = "group-state";
+    head.append(h3, info);
+    section.appendChild(head);
+
+    const cards = document.createElement("div");
+    cards.className = "cards";
+    if (g.status === "loading") {
+      info.textContent = `menulis ${g.jumlah} draf…`;
+      for (let i = 0; i < g.jumlah; i++) cards.appendChild(skeletonCard());
+    } else if (g.status === "error") {
+      const box = document.createElement("div");
+      box.className = "group-error";
+      const p = document.createElement("p");
+      p.className = "error";
+      p.textContent = g.error;
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.className = "ghost";
+      retry.textContent = "Coba lagi pilar ini";
+      retry.addEventListener("click", () => runGroups([gi]));
+      box.append(p, retry);
+      cards.appendChild(box);
+    } else {
+      info.textContent = `${g.drafts.length} draf`;
+      let no = startNo(gi);
+      g.drafts.forEach((d, di) => cards.appendChild(renderCard(d, no++, gi, di)));
+    }
+    section.appendChild(cards);
+    return section;
+  }
+
   function render() {
     el.groups.replaceChildren();
-    if (state.groups.length === 0) {
-      el.hasil.hidden = true;
-      return;
+    el.hasil.hidden = state.groups.length === 0;
+    state.groups.forEach((_, gi) => el.groups.appendChild(buildGroup(gi)));
+    updateExport();
+  }
+
+  // Ganti satu pilar saja, supaya kartu lain yang sedang diedit tidak hilang.
+  function renderGroup(gi) {
+    const old = el.groups.querySelector(`.group[data-gi="${gi}"]`);
+    if (old) old.replaceWith(buildGroup(gi));
+    else render();
+    updateExport();
+  }
+
+  // ---------- Ekspor CSV untuk Canva Bulk Create ----------
+  function allDrafts() {
+    return state.groups.filter((g) => g.status === "done").flatMap((g) => g.drafts);
+  }
+
+  function updateExport() {
+    el.exportCsv.disabled = running > 0 || allDrafts().length === 0;
+  }
+
+  function csvCell(v) {
+    const s = String(v ?? "");
+    return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function buildCsv() {
+    const header = ["judul"];
+    for (let i = 1; i <= MAX_SLIDE; i++) header.push(`slide_${i}`);
+    header.push("caption", "hashtag");
+    const rows = [header];
+    for (const d of allDrafts()) {
+      const row = [d.judul];
+      for (let i = 0; i < MAX_SLIDE; i++) row.push(d.slides[i] || "");
+      row.push(d.caption, mergeTags(d.hashtags).join(" "));
+      rows.push(row);
     }
-    el.hasil.hidden = false;
-    let no = 1;
-    state.groups.forEach((g, gi) => {
-      const section = document.createElement("section");
-      section.className = "group";
-      const head = document.createElement("div");
-      head.className = "group-head";
-      const h3 = document.createElement("h3");
-      h3.textContent = g.pilar;
-      const info = document.createElement("span");
-      info.className = "group-state";
-      head.append(h3, info);
-      section.appendChild(head);
+    return rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  }
 
-      const cards = document.createElement("div");
-      cards.className = "cards";
-
-      if (g.status === "loading") {
-        info.textContent = `menulis ${g.jumlah} draf…`;
-        for (let i = 0; i < g.jumlah; i++) cards.appendChild(skeletonCard());
-        no += g.jumlah;
-      } else if (g.status === "error") {
-        info.textContent = "";
-        const box = document.createElement("div");
-        box.className = "group-error";
-        const p = document.createElement("p");
-        p.className = "error";
-        p.textContent = g.error;
-        const retry = document.createElement("button");
-        retry.type = "button";
-        retry.className = "ghost";
-        retry.textContent = "Coba lagi pilar ini";
-        retry.addEventListener("click", () => runGroups([gi]));
-        box.append(p, retry);
-        cards.appendChild(box);
-        no += g.jumlah;
-      } else {
-        info.textContent = `${g.drafts.length} draf`;
-        for (const d of g.drafts) cards.appendChild(renderCard(d, no++));
-      }
-      section.appendChild(cards);
-      el.groups.appendChild(section);
-    });
+  function exportCsv() {
+    const blob = new Blob([buildCsv()], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const today = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `draf-carousel-hydroclean-${today}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // ---------- Memanggil server ----------
@@ -274,8 +436,8 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     const g = state.groups[gi];
     g.status = "loading";
     g.error = "";
-    render();
     running++;
+    renderGroup(gi);
     setBusy();
     try {
       const res = await fetch("/api/generate", {
@@ -314,7 +476,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     } finally {
       running--;
       save();
-      render();
+      renderGroup(gi);
       setBusy();
     }
   }
@@ -357,6 +519,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
 
   // ---------- Event ----------
   el.generate.addEventListener("click", onGenerate);
+  el.exportCsv.addEventListener("click", exportCsv);
   el.resetBrief.addEventListener("click", () => {
     const arsip = el.arsip.value;
     state.brief = { ...DEFAULT_BRIEF };

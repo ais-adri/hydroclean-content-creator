@@ -94,7 +94,13 @@
     </ol>
 
     <section id="hasil" class="results" hidden aria-labelledby="hasil-judul">
-      <h2 id="hasil-judul">Draf kamu</h2>
+      <div class="results-head">
+        <div>
+          <h2 id="hasil-judul">Draf kamu</h2>
+          <p class="hint">Klik <strong>Edit</strong> untuk merapikan draf. Setelah siap, unduh CSV lalu unggah di Canva: <em>Apps → Bulk create → Upload data</em>.</p>
+        </div>
+        <button type="button" class="primary" id="export-csv" disabled>Ekspor CSV untuk Canva</button>
+      </div>
       <div id="groups"></div>
     </section>
   </main>
@@ -110,6 +116,7 @@
       <header class="card-head">
         <span class="card-no"></span>
         <h3 class="card-title"></h3>
+        <span class="badge" hidden>Diedit</span>
       </header>
       <ol class="slides"></ol>
       <div class="caption-block">
@@ -118,7 +125,40 @@
         <p class="tags"></p>
       </div>
       <div class="card-actions">
+        <button type="button" class="ghost edit-btn">Edit</button>
+        <button type="button" class="ghost copy-caption-btn">Salin caption</button>
         <button type="button" class="ghost copy-btn">Salin draf</button>
+      </div>
+    </article>
+  </template>
+
+  <template id="editor-template">
+    <article class="card editing">
+      <header class="card-head">
+        <span class="card-no"></span>
+        <span class="edit-label">Sedang diedit</span>
+      </header>
+      <label class="field">
+        <span>Judul / hook</span>
+        <input class="ed-judul" type="text" maxlength="200">
+      </label>
+      <div class="field">
+        <span>Slide <small>(5–7 slide disarankan, maks. 7)</small></span>
+        <ol class="ed-slides"></ol>
+        <button type="button" class="link-btn ed-add-slide">+ Tambah slide</button>
+      </div>
+      <label class="field">
+        <span>Caption</span>
+        <textarea class="ed-caption" rows="7"></textarea>
+      </label>
+      <label class="field">
+        <span>Hashtag <small>(pisahkan dengan spasi; hashtag tetap ditambahkan otomatis)</small></span>
+        <input class="ed-tags" type="text">
+      </label>
+      <p class="error ed-error" role="alert" hidden></p>
+      <div class="card-actions">
+        <button type="button" class="ghost ed-cancel">Batal</button>
+        <button type="button" class="primary small ed-save">Simpan</button>
       </div>
     </article>
   </template>
