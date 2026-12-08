@@ -59,6 +59,8 @@ export default {
         ok: true,
         apiKeyTerpasang: Boolean(env.ANTHROPIC_API_KEY),
         modeUji: env.MOCK_MODE === "1",
+        // Hanya NAMA pengaturan yang terbaca, tanpa isinya (untuk cek salah ketik).
+        namaPengaturan: Object.keys(env).filter((k) => k !== "ASSETS"),
       });
     }
     if (url.pathname === "/api/generate") {
