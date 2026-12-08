@@ -6,6 +6,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  "build": {
+    "command": "node scripts/sync-secret.mjs"
+  },
   "assets": {
     "directory": "./public",
     "binding": "ASSETS"
