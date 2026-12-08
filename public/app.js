@@ -373,7 +373,9 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
 
   // ---------- Ekspor CSV untuk Canva Bulk Create ----------
   function allDrafts() {
-    return state.groups.filter((g) => g.status === "done").flatMap((g) => g.drafts);
+    return state.groups
+      .filter((g) => g.status === "done")
+      .flatMap((g) => g.drafts.map((d) => ({ ...d, pilar: g.pilar })));
   }
 
   function updateExport() {
@@ -386,16 +388,16 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
   }
 
   function buildCsv() {
-    const header = ["judul"];
+    const header = ["no", "pilar", "judul"];
     for (let i = 1; i <= MAX_SLIDE; i++) header.push(`slide_${i}`);
     header.push("caption", "hashtag");
     const rows = [header];
-    for (const d of allDrafts()) {
-      const row = [d.judul];
+    allDrafts().forEach((d, i) => {
+      const row = [i + 1, d.pilar, d.judul];
       for (let i = 0; i < MAX_SLIDE; i++) row.push(d.slides[i] || "");
       row.push(d.caption, mergeTags(d.hashtags).join(" "));
       rows.push(row);
-    }
+    });
     return rows.map((r) => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
   }
 
