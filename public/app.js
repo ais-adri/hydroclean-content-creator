@@ -3,6 +3,12 @@
 
   const TOTAL_DRAF = 12;
   const MAX_SLIDE = 7;
+  const LAYOUT_LABELS = [
+    ["pernyataan", "Pernyataan besar"],
+    ["tips", "Tips + ikon"],
+    ["poin", "Daftar poin (1 baris = 1 poin)"],
+    ["kutipan", "Kutipan"],
+  ];
   const STORE_KEY = "hydroclean-draf-v1";
 
   const DEFAULT_BRIEF = {
@@ -239,11 +245,30 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
       items.forEach((li) => (li.querySelector(".ed-remove").hidden = items.length <= 1));
     }
 
-    function addSlide(text) {
+    function makeSelect(cls, label, options, value) {
+      const wrap = document.createElement("label");
+      wrap.className = "ed-opt";
+      const span = document.createElement("span");
+      span.textContent = label;
+      const sel = document.createElement("select");
+      sel.className = cls;
+      for (const [v, t] of options) {
+        const o = document.createElement("option");
+        o.value = v;
+        o.textContent = t;
+        sel.appendChild(o);
+      }
+      sel.value = value;
+      wrap.append(span, sel);
+      return wrap;
+    }
+
+    function addSlide(text, ds = {}) {
       const li = document.createElement("li");
       const ta = document.createElement("textarea");
       ta.rows = 2;
       ta.value = text;
+      ta.className = "ed-text";
       ta.setAttribute("aria-label", "Teks slide");
       ta.addEventListener("input", () => autoGrow(ta));
       const rm = document.createElement("button");
@@ -255,14 +280,31 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
         li.remove();
         refreshSlideControls();
       });
-      li.append(ta, rm);
+      const opts = document.createElement("div");
+      opts.className = "ed-opts";
+      opts.append(
+        makeSelect("ed-layout", "Gaya", LAYOUT_LABELS, ds.layout || "pernyataan"),
+        makeSelect("ed-ikon", "Ikon", SlideMaker.ICONS.map((k) => [k, k]), ds.ikon || "tetes"),
+      );
+      const sorotWrap = document.createElement("label");
+      sorotWrap.className = "ed-opt";
+      const sorotLabel = document.createElement("span");
+      sorotLabel.textContent = "Kata sorotan";
+      const sorot = document.createElement("input");
+      sorot.type = "text";
+      sorot.className = "ed-sorot";
+      sorot.value = ds.sorot || "";
+      sorot.placeholder = "salin dari teks slide";
+      sorotWrap.append(sorotLabel, sorot);
+      opts.appendChild(sorotWrap);
+      li.append(ta, rm, opts);
       list.appendChild(li);
       requestAnimationFrame(() => autoGrow(ta));
       refreshSlideControls();
       return ta;
     }
 
-    d.slides.forEach((s) => addSlide(s));
+    d.slides.forEach((s, i) => addSlide(s, (d.desain || [])[i]));
     addBtn.addEventListener("click", () => addSlide("").focus());
     requestAnimationFrame(() => autoGrow(caption));
     caption.addEventListener("input", () => autoGrow(caption));
@@ -272,7 +314,16 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     });
 
     node.querySelector(".ed-save").addEventListener("click", () => {
-      const slides = [...list.querySelectorAll("textarea")].map((t) => t.value.trim()).filter(Boolean);
+      const rows = [...list.querySelectorAll("li")]
+        .map((li) => ({
+          teks: li.querySelector(".ed-text").value.trim(),
+          layout: li.querySelector(".ed-layout").value,
+          ikon: li.querySelector(".ed-ikon").value,
+          sorot: li.querySelector(".ed-sorot").value.trim(),
+        }))
+        .filter((r) => r.teks)
+        .slice(0, MAX_SLIDE);
+      const slides = rows.map((r) => r.teks);
       if (!judul.value.trim()) {
         err.textContent = "Judul tidak boleh kosong.";
         err.hidden = false;
@@ -285,7 +336,8 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
       }
       const updated = {
         judul: judul.value.trim(),
-        slides: slides.slice(0, MAX_SLIDE),
+        slides,
+        desain: rows.map(({ layout, ikon, sorot }) => ({ layout, ikon, sorot })),
         caption: caption.value.trim(),
         hashtags: parseTags(tags.value),
         diedit: true,

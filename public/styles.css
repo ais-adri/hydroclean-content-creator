@@ -258,3 +258,10 @@ button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2p
   #slide-dialog { padding: 16px; }
   .slide-strip img { width: 72vw; }
 }
+.ed-opts { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 2px 0 6px; }
+.ed-opt { display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--muted); }
+.ed-opt select, .ed-opt input {
+  font: inherit; font-size: 0.85rem; color: var(--ink);
+  border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: #fff; width: auto;
+}
+.ed-opt input { width: 180px; }
