@@ -61,6 +61,12 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     groups: $("groups"),
     resetBrief: $("reset-brief"),
     contohArsip: $("contoh-arsip"),
+    arsipFile: $("arsip-file"),
+    arsipFileBtn: $("arsip-file-btn"),
+    arsipLinkForm: $("arsip-link-form"),
+    arsipLink: $("arsip-link"),
+    arsipLinkBtn: $("arsip-link-btn"),
+    arsipStatus: $("arsip-status"),
     cardTpl: $("card-template"),
     editorTpl: $("editor-template"),
     exportCsv: $("export-csv"),
@@ -692,6 +698,197 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     updateMeta();
     save();
   });
+  // ---------- Sumber bahan: unggah file & ambil dari link ----------
+  const MAX_ARSIP = 40000;
+
+  function arsipStatus(msg, kind = "") {
+    el.arsipStatus.textContent = msg;
+    el.arsipStatus.className = `sumber-status ${kind}`;
+  }
+
+  // Tambahkan teks ke kotak arsip (bukan mengganti), diberi label sumbernya.
+  function tambahBahan(label, teks) {
+    const isi = teks.replace(/\n{3,}/g, "\n\n").trim();
+    if (!isi) return { masuk: 0, terpotong: false };
+    const lama = el.arsip.value.trimEnd();
+    const blok = `${lama ? "\n\n" : ""}=== ${label} ===\n${isi}`;
+    const sisa = MAX_ARSIP - lama.length;
+    const potong = blok.length > sisa;
+    el.arsip.value = lama + blok.slice(0, Math.max(0, sisa));
+    readForm();
+    updateMeta();
+    save();
+    return { masuk: Math.max(0, Math.min(blok.length, sisa)), terpotong: potong };
+  }
+
+  // .docx = file ZIP berisi word/document.xml. Kita buka sendiri di browser.
+  async function bacaZipEntry(buf, nama) {
+    const v = new DataView(buf);
+    let eocd = -1;
+    for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) {
+      if (v.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+    }
+    if (eocd < 0) throw new Error("bukan zip");
+    const total = v.getUint16(eocd + 10, true);
+    let p = v.getUint32(eocd + 16, true);
+    const dec = new TextDecoder();
+    for (let n = 0; n < total; n++) {
+      if (v.getUint32(p, true) !== 0x02014b50) break;
+      const metode = v.getUint16(p + 10, true);
+      const ukuran = v.getUint32(p + 20, true);
+      const nLen = v.getUint16(p + 28, true);
+      const xLen = v.getUint16(p + 30, true);
+      const cLen = v.getUint16(p + 32, true);
+      const lokal = v.getUint32(p + 42, true);
+      const namaFile = dec.decode(new Uint8Array(buf, p + 46, nLen));
+      if (namaFile === nama) {
+        const mulai = lokal + 30 + v.getUint16(lokal + 26, true) + v.getUint16(lokal + 28, true);
+        const data = new Uint8Array(buf, mulai, ukuran);
+        if (metode === 0) return dec.decode(data);
+        if (metode !== 8) throw new Error("kompresi tidak dikenal");
+        const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        return await new Response(stream).text();
+      }
+      p += 46 + nLen + xLen + cLen;
+    }
+    throw new Error("isi dokumen tidak ditemukan");
+  }
+
+  async function teksDocx(file) {
+    const xml = await bacaZipEntry(await file.arrayBuffer(), "word/document.xml");
+    const doc = new DOMParser().parseFromString(xml, "application/xml");
+    const paragraf = [];
+    for (const p of doc.getElementsByTagName("w:p")) {
+      let t = "";
+      for (const node of p.getElementsByTagName("*")) {
+        if (node.tagName === "w:t") t += node.textContent;
+        else if (node.tagName === "w:tab") t += " ";
+        else if (node.tagName === "w:br") t += "\n";
+      }
+      paragraf.push(t.trim());
+    }
+    return paragraf.join("\n").replace(/\n{3,}/g, "\n\n");
+  }
+
+  let pdfjsLib = null;
+  async function teksPdf(file) {
+    if (!pdfjsLib) {
+      pdfjsLib = await import("/vendor/pdfjs/pdf.min.mjs");
+      pdfjsLib.GlobalWorkerOptions.workerSrc = "/vendor/pdfjs/pdf.worker.min.mjs";
+    }
+    const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+    const halaman = [];
+    for (let i = 1; i <= pdf.numPages; i++) {
+      arsipStatus(`Membaca ${file.name}: halaman ${i} dari ${pdf.numPages}…`);
+      const isi = await (await pdf.getPage(i)).getTextContent();
+      let t = "";
+      for (const item of isi.items) {
+        t += item.str;
+        if (item.hasEOL) t += "\n";
+        else if (item.str && !item.str.endsWith(" ")) t += " ";
+      }
+      halaman.push(t.replace(/[ \t]+\n/g, "\n").trim());
+    }
+    await pdf.destroy();
+    return halaman.join("\n\n");
+  }
+
+  async function teksFile(file) {
+    const nama = file.name.toLowerCase();
+    if (nama.endsWith(".docx")) return teksDocx(file);
+    if (nama.endsWith(".pdf") || file.type === "application/pdf") return teksPdf(file);
+    if (nama.endsWith(".doc")) throw new Error("Format .doc lama belum didukung. Simpan ulang sebagai .docx di Word.");
+    if (nama.endsWith(".txt") || nama.endsWith(".md") || file.type.startsWith("text/")) return file.text();
+    throw new Error("Jenis file belum didukung. Pakai .docx, .pdf, atau .txt.");
+  }
+
+  async function prosesFiles(files) {
+    const list = [...files];
+    if (list.length === 0) return;
+    el.arsipFileBtn.disabled = true;
+    const hasil = [];
+    let gagal = 0;
+    let terpotong = false;
+    for (const file of list) {
+      if (file.size > 20 * 1024 * 1024) {
+        hasil.push(`${file.name}: terlalu besar (maks. 20 MB)`);
+        gagal++;
+        continue;
+      }
+      arsipStatus(`Membaca ${file.name}…`);
+      try {
+        const teks = await teksFile(file);
+        if (teks.trim().length < 20) {
+          throw new Error(
+            file.name.toLowerCase().endsWith(".pdf")
+              ? "PDF ini sepertinya hasil scan (berupa gambar), jadi teksnya tidak terbaca."
+              : "File ini kosong.",
+          );
+        }
+        const r = tambahBahan(file.name, teks);
+        terpotong ||= r.terpotong;
+        hasil.push(`${file.name} ✓`);
+      } catch (e) {
+        console.error(e);
+        gagal++;
+        const pesan = e?.message && !/zip|kompresi|isi dokumen/.test(e.message) ? e.message : "file tidak bisa dibaca.";
+        hasil.push(`${file.name}: ${pesan}`);
+      }
+    }
+    el.arsipFileBtn.disabled = false;
+    el.arsipFile.value = "";
+    let msg = hasil.join(" · ");
+    if (terpotong) msg += " · Kotak arsip penuh (40.000 karakter), sisa teks tidak dimasukkan.";
+    arsipStatus(msg, gagal === list.length ? "err" : "ok");
+  }
+
+  el.arsipFileBtn.addEventListener("click", () => el.arsipFile.click());
+  el.arsipFile.addEventListener("change", () => prosesFiles(el.arsipFile.files));
+
+  // Boleh juga seret file langsung ke kotak arsip.
+  el.arsip.addEventListener("dragover", (e) => {
+    if (![...(e.dataTransfer?.types || [])].includes("Files")) return;
+    e.preventDefault();
+    el.arsip.classList.add("drop");
+  });
+  el.arsip.addEventListener("dragleave", () => el.arsip.classList.remove("drop"));
+  el.arsip.addEventListener("drop", (e) => {
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault();
+    el.arsip.classList.remove("drop");
+    prosesFiles(e.dataTransfer.files);
+  });
+
+  el.arsipLinkForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    let link = el.arsipLink.value.trim();
+    if (!link) return el.arsipLink.focus();
+    if (!/^https?:\/\//i.test(link)) link = `https://${link}`;
+    el.arsipLinkBtn.disabled = true;
+    arsipStatus("Membuka artikel…");
+    try {
+      const res = await fetch("/api/ambil-link", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url: link }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Artikel tidak bisa diambil.");
+      const label = data.judul ? `${data.judul} (${data.sumber || link})` : data.sumber || link;
+      const r = tambahBahan(label, data.teks);
+      el.arsipLink.value = "";
+      arsipStatus(
+        `Artikel "${data.judul || link}" masuk ke kotak arsip (${r.masuk.toLocaleString("id-ID")} karakter).` +
+          (r.terpotong ? " Kotak arsip penuh, sebagian teks tidak dimasukkan." : ""),
+        "ok",
+      );
+    } catch (err) {
+      arsipStatus(err.message || "Artikel tidak bisa diambil.", "err");
+    } finally {
+      el.arsipLinkBtn.disabled = false;
+    }
+  });
+
   for (const input of [el.nama, el.hashtagTetap, el.dna, el.audiens, el.tone, el.pilar, el.arsip]) {
     input.addEventListener("input", () => {
       readForm();

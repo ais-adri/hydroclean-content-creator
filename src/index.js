@@ -100,6 +100,12 @@ export default {
       }
       return handleGenerate(request, env);
     }
+    if (url.pathname === "/api/ambil-link") {
+      if (request.method !== "POST") {
+        return json({ error: "Metode tidak didukung." }, 405);
+      }
+      return handleAmbilLink(request);
+    }
     return env.ASSETS.fetch(request);
   },
 };
@@ -260,6 +266,128 @@ function normalizeDraft(d) {
     caption: String(d.caption ?? "").trim(),
     hashtags: (d.hashtags ?? []).map(normalizeTag).filter(Boolean),
   };
+}
+
+// ---------- Ambil teks artikel dari link ----------
+// Server membuka halaman artikel, lalu hanya mengambil teks bacaannya
+// (judul, paragraf, subjudul, daftar). Menu, iklan, dan footer dibuang.
+const MAX_HTML = 3_000_000; // byte halaman yang mau dibaca
+const BLOK = "p, h1, h2, h3, h4, li, blockquote, figcaption";
+const BUANG = "script, style, noscript, nav, footer, header, aside, form, svg, iframe, template";
+
+async function handleAmbilLink(request) {
+  let target;
+  try {
+    const body = await request.json();
+    target = new URL(String(body?.url ?? "").trim());
+  } catch {
+    return json({ error: "Link tidak valid. Pastikan diawali https://" }, 400);
+  }
+  if (!/^https?:$/.test(target.protocol)) {
+    return json({ error: "Link harus diawali http:// atau https://" }, 400);
+  }
+
+  let res;
+  try {
+    res = await fetch(target.toString(), {
+      redirect: "follow",
+      headers: {
+        "user-agent": "Mozilla/5.0 (compatible; ArsipReader/1.0)",
+        accept: "text/html,application/xhtml+xml,text/plain;q=0.9",
+        "accept-language": "id,en;q=0.8",
+      },
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch {
+    return json({ error: "Halaman tidak bisa dibuka. Cek linknya atau coba lagi." }, 502);
+  }
+  if (!res.ok) {
+    return json({ error: `Halaman menolak dibuka (kode ${res.status}). Salin teksnya manual saja.` }, 502);
+  }
+  const type = res.headers.get("content-type") || "";
+  if (type.includes("text/plain")) {
+    const teks = (await res.text()).slice(0, MAX_ARSIP).trim();
+    return json({ judul: "", teks, sumber: res.url });
+  }
+  if (!type.includes("html")) {
+    return json({ error: "Link ini bukan halaman artikel. Kalau PDF, unduh lalu pakai tombol Unggah file." }, 415);
+  }
+  const len = Number(res.headers.get("content-length") || 0);
+  if (len > MAX_HTML) {
+    return json({ error: "Halamannya terlalu besar untuk dibaca." }, 413);
+  }
+
+  const blocks = [];
+  let judul = "";
+  let ogJudul = "";
+  let diJudul = false;
+  const keluar = (counter) => (el) => {
+    counter.n++;
+    el.onEndTag(() => counter.n--);
+  };
+  const cBuang = { n: 0 };
+  const cArtikel = { n: 0 };
+
+  const rewriter = new HTMLRewriter()
+    .on(BUANG, { element: keluar(cBuang) })
+    .on("article, main, [role=main]", { element: keluar(cArtikel) })
+    .on('meta[property="og:title"]', {
+      element(el) { ogJudul = el.getAttribute("content") || ""; },
+    })
+    .on("title", {
+      element(el) { diJudul = true; el.onEndTag(() => (diJudul = false)); },
+      text(t) { if (diJudul) judul += t.text; },
+    })
+    .on(BLOK, {
+      element(el) {
+        if (cBuang.n > 0) return;
+        blocks.push({ tag: el.tagName, teks: "", artikel: cArtikel.n > 0 });
+      },
+      text(t) {
+        if (cBuang.n > 0 || blocks.length === 0) return;
+        blocks[blocks.length - 1].teks += t.text;
+      },
+    });
+
+  try {
+    await rewriter.transform(res).arrayBuffer();
+  } catch {
+    return json({ error: "Isi halaman tidak bisa dibaca." }, 502);
+  }
+
+  const bersih = blocks
+    .map((b) => ({ ...b, teks: decodeEntities(b.teks).replace(/\s+/g, " ").trim() }))
+    .filter((b) => b.teks.length > 0);
+  const diArtikel = bersih.filter((b) => b.artikel);
+  const pakai =
+    diArtikel.reduce((n, b) => n + b.teks.length, 0) > 400 ? diArtikel : bersih;
+  const baris = [];
+  for (const b of pakai) {
+    // Lewati teks pendek non-judul (tombol, label) dan baris yang berulang.
+    if (!/^h\d$/.test(b.tag) && b.tag !== "li" && b.teks.length < 25) continue;
+    if (baris[baris.length - 1]?.endsWith(b.teks)) continue;
+    baris.push(b.tag === "li" ? `- ${b.teks}` : /^h\d$/.test(b.tag) ? `## ${b.teks}` : b.teks);
+  }
+  const teks = baris.join("\n\n").slice(0, MAX_ARSIP).trim();
+  if (teks.length < 100) {
+    return json({ error: "Teks artikel tidak ditemukan di halaman ini (mungkin perlu login atau dimuat lewat aplikasi). Salin teksnya manual saja." }, 422);
+  }
+  return json({
+    judul: decodeEntities(ogJudul || judul).replace(/\s+/g, " ").trim(),
+    teks,
+    sumber: res.url,
+  });
+}
+
+function decodeEntities(s) {
+  const named = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", hellip: "…", mdash: "—", ndash: "–", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“" };
+  return s.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === "#") {
+      const code = e[1].toLowerCase() === "x" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      try { return String.fromCodePoint(code); } catch { return m; }
+    }
+    return named[e.toLowerCase()] ?? m;
+  });
 }
 
 function normalizeTag(t) {

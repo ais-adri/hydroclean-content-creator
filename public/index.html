@@ -66,9 +66,22 @@
           <span class="step-num" aria-hidden="true">2</span>
           <div>
             <h2>Bahan dari arsip</h2>
-            <p class="hint">Tempel teks apa saja: artikel blog, caption lama, catatan ide. Boleh panjang dan berantakan.</p>
+            <p class="hint">Tempel teks, unggah file, atau masukkan link artikel. Semua bahan dikumpulkan di kotak bawah dan masih bisa diedit. Boleh panjang dan berantakan.</p>
           </div>
           <button type="button" class="link-btn" id="contoh-arsip">Pakai contoh bahan</button>
+        </div>
+        <div class="sumber">
+          <div class="sumber-file">
+            <input type="file" id="arsip-file" accept=".txt,.md,.docx,.pdf,text/plain,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>
+            <button type="button" class="ghost" id="arsip-file-btn">Unggah file</button>
+            <span class="meta">Word (.docx), PDF, atau .txt. Boleh beberapa sekaligus.</span>
+          </div>
+          <form class="sumber-link" id="arsip-link-form">
+            <label class="sr-only" for="arsip-link">Link artikel</label>
+            <input type="url" id="arsip-link" placeholder="https://hydroclean.id/artikel-…" inputmode="url">
+            <button type="submit" class="ghost" id="arsip-link-btn">Ambil dari link</button>
+          </form>
+          <p class="sumber-status" id="arsip-status" role="status" aria-live="polite"></p>
         </div>
         <label class="field">
           <span class="sr-only">Bahan arsip</span>

@@ -273,3 +273,15 @@ button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2p
 .ed-opt input { width: 180px; }
 
 .brand-logo { display: block; height: 56px; width: auto; margin-bottom: 18px; }
+
+/* Sumber bahan: unggah file & link */
+.sumber { display: grid; gap: 0.6rem; margin-bottom: 0.75rem; }
+.sumber-file { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.sumber-link { display: flex; gap: 0.5rem; }
+.sumber-link input { flex: 1; min-width: 0; }
+.sumber-link button, .sumber-file button { white-space: nowrap; }
+.sumber-status { margin: 0; font-size: 0.85rem; color: var(--muted); min-height: 1.2em; }
+.sumber-status.ok { color: var(--accent); }
+.sumber-status.err { color: var(--error); }
+textarea.drop { outline: 2px dashed var(--accent); outline-offset: 2px; }
+@media (max-width: 560px) { .sumber-link { flex-direction: column; } }
