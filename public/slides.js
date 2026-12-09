@@ -23,8 +23,8 @@
     line: "#cde8ef",
   };
 
-  const FONT = 'Poppins, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
-  const SERIF = FONT; // judul juga Poppins, serasi dengan logo
+  const FONT = '"DM Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  const SERIF = FONT; // font brand HydroClean
   const SANS = FONT;
 
   // ---------- Aset (logo & font) ----------
@@ -51,7 +51,7 @@
   function ready() {
     if (!readyPromise) {
       const fonts = document.fonts
-        ? ["400 40px Poppins", "500 40px Poppins", "600 40px Poppins", "italic 500 40px Poppins"].map((f) =>
+        ? ["400 40px \"DM Sans\"", "500 40px \"DM Sans\"", "600 40px \"DM Sans\"", "700 40px \"DM Sans\"", "italic 500 40px \"DM Sans\""].map((f) =>
             document.fonts.load(f).catch(() => {}),
           )
         : [];
@@ -291,7 +291,7 @@
 
     logo(ctx, "logo", PAD, 120, 96, brand, THEME.brand);
 
-    const f = { family: SERIF, weight: "600", max: 92, min: 48, lineHeight: 1.18, width: W - PAD * 2, height: 590 };
+    const f = { family: SERIF, weight: "700", max: 92, min: 48, lineHeight: 1.18, width: W - PAD * 2, height: 590 };
     const t = fitRich(ctx, [tokenize(text, ds.sorot)], f);
     const top = 420 + (f.height - t.height) / 2;
     drawRich(ctx, t, PAD, top, f, THEME.ink, THEME.teal);
