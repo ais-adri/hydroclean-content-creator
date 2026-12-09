@@ -467,7 +467,8 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
-  function openSlides(d, no) {
+  async function openSlides(d, no) {
+    await SlideMaker.ready();
     dialogDraft = { d, no };
     el.dialogNo.textContent = `Draf #${no}`;
     el.dialogTitle.textContent = d.judul;
@@ -494,6 +495,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     btn.disabled = true;
     btn.textContent = "Menyiapkan gambar…";
     try {
+      await SlideMaker.ready();
       const files = [];
       for (const { d, no } of list) {
         const canvases = SlideMaker.renderSlides(d, brandName());
@@ -699,6 +701,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
   }
   el.hashtagTetap.addEventListener("change", render);
 
+  if (window.SlideMaker) SlideMaker.ready();
   load();
   fillForm();
   render();

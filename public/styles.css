@@ -1,12 +1,18 @@
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/poppins-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/poppins-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/poppins-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Poppins"; font-style: italic; font-weight: 500; font-display: swap; src: url("/fonts/poppins-latin-500-italic.woff2") format("woff2"); }
+
 :root {
-  --bg: #f6f3ee;
+  --bg: #f3fafc;
   --surface: #ffffff;
-  --ink: #1f2a2c;
-  --muted: #5d6b6d;
-  --line: #e3ddd3;
-  --accent: #2f6f73;
+  --ink: #0d3440;
+  --muted: #557580;
+  --line: #d6ebf1;
+  --brand: #00aed0;
+  --accent: #00809b;
   --accent-ink: #ffffff;
-  --accent-soft: #e4efee;
+  --accent-soft: #d4f0f7;
   --error: #9b3b2f;
   --error-soft: #f8e9e6;
   --radius: 14px;
@@ -20,7 +26,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-family: Poppins, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
 }
@@ -28,7 +34,7 @@ body {
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
 
 h1, h2, h3, h4 { line-height: 1.25; margin: 0; font-weight: 600; }
-h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: clamp(1.8rem, 4vw, 2.5rem); letter-spacing: -0.01em; }
+h1 { font-weight: 600; font-size: clamp(1.8rem, 4vw, 2.5rem); letter-spacing: -0.01em; }
 h2 { font-size: 1.2rem; }
 
 .site-header { padding: 56px 0 28px; }
@@ -74,7 +80,7 @@ h2 { font-size: 1.2rem; }
 input, textarea {
   font: inherit;
   color: inherit;
-  background: #fcfbf9;
+  background: #fbfeff;
   border: 1px solid var(--line);
   border-radius: 10px;
   padding: 10px 12px;
@@ -102,7 +108,7 @@ button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2p
   font-size: 1rem;
   transition: background 0.15s, opacity 0.15s;
 }
-.primary:hover { background: #275e62; }
+.primary:hover { background: #006c85; }
 .primary:disabled { opacity: 0.55; cursor: progress; }
 
 .ghost {
@@ -133,7 +139,7 @@ button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2p
 }
 
 .results { margin: 44px 0 20px; }
-.results > h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 1.6rem; margin-bottom: 8px; }
+.results > h2 { font-weight: 600; font-size: 1.6rem; margin-bottom: 8px; }
 
 .group { margin-top: 28px; }
 .group-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -160,7 +166,7 @@ button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2p
   counter-increment: slide;
   position: relative;
   padding: 10px 12px 10px 46px;
-  background: #faf8f4;
+  background: #f3fafc;
   border-radius: 10px;
 }
 .slides li::before {
@@ -182,10 +188,10 @@ button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2p
 .skeleton { min-height: 150px; position: relative; overflow: hidden; }
 .skeleton::after {
   content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, transparent, rgba(47, 111, 115, 0.06), transparent);
+  background: linear-gradient(90deg, transparent, rgba(0, 174, 208, 0.08), transparent);
   animation: shimmer 1.6s infinite;
 }
-.skeleton .bar { height: 12px; border-radius: 6px; background: #efebe4; margin: 10px 0; }
+.skeleton .bar { height: 12px; border-radius: 6px; background: #e3f2f6; margin: 10px 0; }
 .skeleton .bar.short { width: 45%; height: 16px; }
 @keyframes shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 @media (prefers-reduced-motion: reduce) { .skeleton::after { animation: none; } }
@@ -239,7 +245,7 @@ button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2p
 }
 #slide-dialog::backdrop { background: rgba(31, 42, 44, 0.45); }
 .dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
-.dialog-head h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 1.35rem; }
+.dialog-head h2 { font-weight: 600; font-size: 1.35rem; }
 .dialog-head .eyebrow { margin-bottom: 4px; }
 .slide-strip {
   display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 14px;
@@ -265,3 +271,5 @@ button:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 2p
   border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; background: #fff; width: auto;
 }
 .ed-opt input { width: 180px; }
+
+.brand-logo { display: block; height: 56px; width: auto; margin-bottom: 18px; }

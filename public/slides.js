@@ -7,19 +7,80 @@
   const H = 1350;
   const PAD = 96;
 
+  // Warna brand HydroClean: #00aed0 (utama), #5fcbe8 (kedua), #d4f0f7 (muda).
+  // "teal" = versi lebih gelap dari warna utama, dipakai untuk teks/ikon supaya tetap terbaca.
   const THEME = {
-    cream: "#f6f3ee",
-    paper: "#fbfaf7",
-    ink: "#1f2a2c",
-    muted: "#6b7a7c",
-    teal: "#2f6f73",
-    tealDark: "#24585b",
-    tealSoft: "#e4efee",
-    line: "#e3ddd3",
+    cream: "#ffffff",
+    paper: "#f6fcfd",
+    ink: "#0d3440",
+    muted: "#5b7883",
+    brand: "#00aed0",
+    brand2: "#5fcbe8",
+    teal: "#00849f",
+    tealDark: "#006c85",
+    closeTop: "#00a2c2",
+    tealSoft: "#d4f0f7",
+    line: "#cde8ef",
   };
 
-  const SERIF = 'Georgia, "Times New Roman", serif';
-  const SANS = 'ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  const FONT = 'Poppins, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif';
+  const SERIF = FONT; // judul juga Poppins, serasi dengan logo
+  const SANS = FONT;
+
+  // ---------- Aset (logo & font) ----------
+  const IMG = {};
+  const ASSETS = {
+    logo: "/brand/logo-cyan.png",
+    logoWhite: "/brand/logo-white.png",
+    logoFullWhite: "/brand/logo-full-white.png",
+  };
+  let readyPromise = null;
+
+  function loadImage(key, src) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        IMG[key] = img;
+        resolve();
+      };
+      img.onerror = () => resolve(); // tanpa logo pun slide tetap bisa dibuat
+      img.src = src;
+    });
+  }
+
+  function ready() {
+    if (!readyPromise) {
+      const fonts = document.fonts
+        ? ["400 40px Poppins", "500 40px Poppins", "600 40px Poppins", "italic 500 40px Poppins"].map((f) =>
+            document.fonts.load(f).catch(() => {}),
+          )
+        : [];
+      readyPromise = Promise.all([
+        ...Object.entries(ASSETS).map(([k, v]) => loadImage(k, v)),
+        ...fonts,
+      ]);
+    }
+    return readyPromise;
+  }
+
+  // Gambar logo dengan tinggi tertentu; kembalikan lebar yang terpakai.
+  function logo(ctx, key, x, y, height, fallbackText, color) {
+    const img = IMG[key];
+    if (img) {
+      const w = (img.width / img.height) * height;
+      ctx.drawImage(img, x, y, w, height);
+      return w;
+    }
+    ctx.save();
+    ctx.font = `600 ${Math.round(height * 0.55)}px ${SANS}`;
+    ctx.fillStyle = color;
+    ctx.textBaseline = "top";
+    ctx.textAlign = "left";
+    ctx.fillText(fallbackText, x, y);
+    const w = ctx.measureText(fallbackText).width;
+    ctx.restore();
+    return w;
+  }
 
   // ---------- Ikon (garis, kotak 24×24) ----------
   const ICONS = {
@@ -110,11 +171,34 @@
     }
   }
 
-  function drawWords(ctx, line, x, y, color, hiColor) {
+  function drawWords(ctx, line, x, y, color, hiColor, marker) {
     const space = ctx.measureText(" ").width;
-    let cx = x;
+    const size = parseFloat(/(\d+)px/.exec(ctx.font)[1]);
     ctx.textAlign = "left";
     ctx.textBaseline = "top";
+    // Latar "stabilo" di belakang kata sorotan (satu blok per rangkaian kata).
+    if (marker) {
+      const pad = size * 0.14;
+      let cx = x;
+      let runStart = null;
+      let runEnd = 0;
+      const flush = () => {
+        if (runStart === null) return;
+        ctx.fillStyle = marker;
+        ctx.fillRect(runStart - pad, y + size * 0.1, runEnd - runStart + pad * 2, size * 1.12);
+        runStart = null;
+      };
+      for (const word of line) {
+        const w = ctx.measureText(word.w).width;
+        if (word.hi) {
+          if (runStart === null) runStart = cx;
+          runEnd = cx + w;
+        } else flush();
+        cx += w + space;
+      }
+      flush();
+    }
+    let cx = x;
     for (const word of line) {
       ctx.fillStyle = word.hi ? hiColor : color;
       ctx.fillText(word.w, cx, y);
@@ -122,14 +206,14 @@
     }
   }
 
-  function drawRich(ctx, fitted, x, y, f, color, hiColor, bullet) {
+  function drawRich(ctx, fitted, x, y, f, color, hiColor, bullet, marker = THEME.tealSoft) {
     const { size, blocks } = fitted;
     let cy = y;
     setFont(ctx, f, size);
     blocks.forEach((lines, bi) => {
       if (bullet) bullet(bi, cy, size);
       lines.forEach((line) => {
-        drawWords(ctx, line, x + (f.indent || 0), cy, color, hiColor);
+        drawWords(ctx, line, x + (f.indent || 0), cy, color, hiColor, marker);
         cy += size * f.lineHeight;
       });
       cy += (f.gap || 0) * size;
@@ -149,27 +233,23 @@
     ctx.restore();
   }
 
-  function footer(ctx, brand, index, total, dark) {
+  function footer(ctx, brand, index, total, dark, withLogo = true) {
     ctx.save();
+    if (withLogo) logo(ctx, dark ? "logoWhite" : "logo", PAD, H - 122, 52, brand, dark ? "#fff" : THEME.brand);
     ctx.font = `500 28px ${SANS}`;
-    ctx.fillStyle = dark ? "rgba(246,243,238,0.85)" : THEME.muted;
+    ctx.fillStyle = dark ? "rgba(255,255,255,0.9)" : THEME.muted;
     ctx.textBaseline = "alphabetic";
-    ctx.textAlign = "left";
-    drop(ctx, PAD + 10, H - 92, 10, dark ? THEME.cream : THEME.teal);
-    ctx.fillText(brand, PAD + 34, H - 82);
-    const brandEnd = PAD + 34 + ctx.measureText(brand).width;
     ctx.textAlign = "right";
-    ctx.fillText(`${index + 1} / ${total}`, W - PAD, H - 82);
-    // titik progres (dilewati kalau nama brand terlalu panjang)
+    ctx.fillText(`${index + 1} / ${total}`, W - PAD, H - 84);
+    // titik progres di tengah
     const gap = 22;
     const startX = W / 2 - ((total - 1) * gap) / 2;
-    const dotsFit = brandEnd + 30 < startX - 10;
-    for (let i = 0; dotsFit && i < total; i++) {
+    for (let i = 0; i < total; i++) {
       ctx.beginPath();
-      ctx.arc(startX + i * gap, H - 92, i === index ? 6 : 4, 0, Math.PI * 2);
+      ctx.arc(startX + i * gap, H - 94, i === index ? 6 : 4, 0, Math.PI * 2);
       ctx.fillStyle = dark
-        ? i === index ? THEME.cream : "rgba(246,243,238,0.4)"
-        : i === index ? THEME.teal : THEME.line;
+        ? i === index ? "#ffffff" : "rgba(255,255,255,0.45)"
+        : i === index ? THEME.brand : THEME.line;
       ctx.fill();
     }
     ctx.restore();
@@ -183,8 +263,8 @@
   }
 
   function slideNumber(ctx, index) {
-    ctx.fillStyle = THEME.teal;
-    ctx.font = `500 64px ${SERIF}`;
+    ctx.fillStyle = THEME.brand;
+    ctx.font = `600 64px ${SERIF}`;
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
     ctx.fillText(String(index + 1).padStart(2, "0"), PAD, 130);
@@ -196,35 +276,40 @@
   function cover(ctx, text, ds, brand, total) {
     ctx.fillStyle = THEME.cream;
     ctx.fillRect(0, 0, W, H);
+    // lingkaran dekoratif warna brand (di pojok, tidak menabrak teks)
     ctx.beginPath();
-    ctx.arc(W - 40, 120, 300, 0, Math.PI * 2);
+    ctx.arc(W + 10, 70, 250, 0, Math.PI * 2);
     ctx.fillStyle = THEME.tealSoft;
     ctx.fill();
-    icon(ctx, ds.ikon, W - 190, 200, 120, "rgba(47,111,115,0.55)", 1.4);
+    ctx.beginPath();
+    ctx.arc(W + 10, 70, 300, Math.PI * 0.5, Math.PI * 0.95);
+    ctx.strokeStyle = THEME.brand2;
+    ctx.lineWidth = 12;
+    ctx.lineCap = "round";
+    ctx.stroke();
+    icon(ctx, ds.ikon, W - 150, 150, 110, THEME.brand, 1.5);
 
-    ctx.fillStyle = THEME.teal;
-    ctx.font = `600 30px ${SANS}`;
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    ctx.fillText(brand.toUpperCase(), PAD, 150);
+    logo(ctx, "logo", PAD, 120, 96, brand, THEME.brand);
 
-    const f = { family: SERIF, weight: "500", max: 96, min: 52, lineHeight: 1.16, width: W - PAD * 2, height: 740 };
+    const f = { family: SERIF, weight: "600", max: 92, min: 48, lineHeight: 1.18, width: W - PAD * 2, height: 590 };
     const t = fitRich(ctx, [tokenize(text, ds.sorot)], f);
-    const top = 320 + (f.height - t.height) / 2;
+    const top = 420 + (f.height - t.height) / 2;
     drawRich(ctx, t, PAD, top, f, THEME.ink, THEME.teal);
 
-    ctx.fillStyle = THEME.teal;
-    ctx.fillRect(PAD, top + t.height + 36, 96, 6);
+    ctx.fillStyle = THEME.brand;
+    ctx.fillRect(PAD, top + t.height + 40, 110, 8);
     ctx.font = `500 30px ${SANS}`;
     ctx.textBaseline = "top";
-    ctx.fillText("Geser untuk baca →", PAD, H - 210);
-    footer(ctx, brand, 0, total, false);
+    ctx.textAlign = "left";
+    ctx.fillStyle = THEME.teal;
+    ctx.fillText("Geser untuk baca →", PAD, H - 220);
+    footer(ctx, brand, 0, total, false, false);
   }
 
   function pernyataan(ctx, text, ds, brand, index, total) {
     base(ctx);
     slideNumber(ctx, index);
-    const f = { family: SERIF, weight: "500", max: 78, min: 40, lineHeight: 1.22, width: W - PAD * 2, height: 800 };
+    const f = { family: SERIF, weight: "600", max: 76, min: 40, lineHeight: 1.24, width: W - PAD * 2, height: 800 };
     const t = fitRich(ctx, [tokenize(text, ds.sorot)], f);
     drawRich(ctx, t, PAD, 290 + (f.height - t.height) / 2, f, THEME.ink, THEME.teal);
     footer(ctx, brand, index, total, false);
@@ -290,43 +375,37 @@
   function kutipan(ctx, text, ds, brand, index, total) {
     ctx.fillStyle = THEME.tealSoft;
     ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = THEME.teal;
-    ctx.font = `400 300px ${SERIF}`;
+    ctx.fillStyle = THEME.brand;
+    ctx.font = `700 300px Georgia, "Times New Roman", serif`;
     ctx.textBaseline = "top";
     ctx.textAlign = "left";
     ctx.fillText("“", PAD - 14, 60);
     icon(ctx, ds.ikon, W - PAD - 40, 190, 80, "rgba(47,111,115,0.6)", 1.6);
-    const f = { family: SERIF, style: "italic", weight: "400", max: 72, min: 40, lineHeight: 1.26, width: W - PAD * 2, height: 720 };
+    const f = { family: SERIF, style: "italic", weight: "500", max: 72, min: 40, lineHeight: 1.26, width: W - PAD * 2, height: 720 };
     const t = fitRich(ctx, [tokenize(text, ds.sorot)], f);
     const top = 360 + (f.height - t.height) / 2;
-    drawRich(ctx, t, PAD, top, f, THEME.ink, THEME.teal);
+    drawRich(ctx, t, PAD, top, f, THEME.ink, THEME.teal, null, "#ffffff");
     footer(ctx, brand, index, total, false);
   }
 
   function closing(ctx, text, ds, brand, index, total) {
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, THEME.teal);
+    const g = ctx.createLinearGradient(0, 0, W, H);
+    g.addColorStop(0, THEME.closeTop);
     g.addColorStop(1, THEME.tealDark);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     ctx.beginPath();
-    ctx.arc(80, H - 160, 320, 0, Math.PI * 2);
-    ctx.fillStyle = "rgba(255,255,255,0.05)";
+    ctx.arc(W - 60, 140, 260, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(95,203,232,0.25)";
     ctx.fill();
-    icon(ctx, ds.ikon, PAD + 44, 190, 88, "rgba(246,243,238,0.9)", 1.6);
+    icon(ctx, ds.ikon, PAD + 44, 180, 88, "rgba(255,255,255,0.95)", 1.6);
 
-    const f = { family: SANS, weight: "500", max: 64, min: 36, lineHeight: 1.36, width: W - PAD * 2, height: 640 };
+    const f = { family: SANS, weight: "500", max: 62, min: 36, lineHeight: 1.36, width: W - PAD * 2, height: 560 };
     const t = fitRich(ctx, [tokenize(text, ds.sorot)], f);
-    drawRich(ctx, t, PAD, 300 + (f.height - t.height) / 2, f, THEME.cream, "#bfe3df");
+    drawRich(ctx, t, PAD, 290 + (f.height - t.height) / 2, f, "#ffffff", "#ffffff", null, "rgba(255,255,255,0.22)");
 
-    ctx.fillStyle = "rgba(246,243,238,0.5)";
-    ctx.fillRect(PAD, 1010, 96, 4);
-    ctx.fillStyle = THEME.cream;
-    ctx.font = `italic 400 52px ${SERIF}`;
-    ctx.textBaseline = "top";
-    ctx.textAlign = "left";
-    ctx.fillText("Rest, assured.", PAD, 1050);
-    footer(ctx, brand, index, total, true);
+    logo(ctx, "logoFullWhite", PAD, 930, 190, `${brand} · Rest, assured.`, "#ffffff");
+    footer(ctx, brand, index, total, true, false);
   }
 
   const MIDDLE = { pernyataan, tips, poin, kutipan };
@@ -443,5 +522,5 @@
     );
   }
 
-  window.SlideMaker = { renderSlides, canvasToBytes, makeZip, slug, LAYOUTS: Object.keys(MIDDLE), ICONS: Object.keys(ICONS), WIDTH: W, HEIGHT: H };
+  window.SlideMaker = { ready, renderSlides, canvasToBytes, makeZip, slug, LAYOUTS: Object.keys(MIDDLE), ICONS: Object.keys(ICONS), WIDTH: W, HEIGHT: H };
 })();
