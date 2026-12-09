@@ -11,37 +11,94 @@
   ];
   const STORE_KEY = "hydroclean-draf-v1";
 
+  // Naikkan angka ini kalau isian awal brief berubah, supaya browser
+  // pengguna ikut memakai versi baru (nama & hashtag tetap dipertahankan).
+  const BRIEF_VERSI = 2;
+
+  const PENGETAHUAN_AWAL = `LAYANAN UTAMA: HydroClean Vacuum
+- Layanan VAKUM KERING untuk soft furniture: kasur, sofa, bantal, guling, karpet, gorden, boneka, jok mobil kain, dan barang berbahan kain lain yang memenuhi syarat. Untuk stroller, baby car seat, dan barang bayi lain: sarankan cek kelayakan barang dulu ke tim.
+- Fungsinya mengangkat debu dan tungau pemicu alergi dari dalam serat, bukan hanya permukaan ("inside-out cleaning").
+- Sistem HydroAllergenic: mesin bertenaga 20.000 rpm menyedot sampai lapisan dalam serat (hingga ±20 cm). Separator di dalam mesin memisahkan debu, tungau, dan kotoran ke dalam AIR di tangki penampung, sehingga tidak beterbangan kembali ke udara.
+- Air hanya ada DI DALAM MESIN sebagai media penampung. Barang TIDAK dibasahi dan tetap 100% kering setelah divakum.
+- Tanpa bahan kimia berbahaya. Prosesnya bisa dibanggakan sebagai perawatan premium, seperti label "dry clean only".
+- Bukti utama: air di tangki. Teknisi memvakum berulang sampai air penampung mendekati jernih. Rangkaian visual yang ideal: kondisi barang sebelum dikerjakan → teknisi saat memvakum → air keruh di tangki → air makin jernih di putaran berikutnya.
+- Warna air memperlihatkan hasil yang tertampung, tapi jenis dan jumlah partikel TIDAK bisa ditentukan dari warna air saja.
+- Syarat barang: kering, bebas kutu, tidak lapuk atau sobek.
+- HydroClean Vacuum TIDAK menghilangkan noda dan TIDAK membasmi kutu atau serangga lain. Jangan pernah menjanjikan penghilangan noda.
+- Area: Jakarta, Bogor, Depok, Tangerang, Bekasi, Bandung, Cikarang, Karawang, Surabaya, Bali, Medan.
+
+TUNGAU vs KUTU (sering ditanyakan pelanggan)
+- Tungau debu: sangat kecil, tidak terlihat mata, hidup di dalam kasur/sofa/karpet, makan sel kulit mati, dan bisa memicu bersin, gatal, atau alergi. Ini yang diangkat HydroClean Vacuum.
+- Kutu dan serangga lain: bukan cakupan layanan vakum. Barang yang akan divakum harus bebas kutu.
+
+PERLU VAKUM ATAU CUCI? (kerja sama dengan SiriBersih)
+- Vakum kering HydroClean: untuk mengangkat debu dan tungau dari dalam serat, barang tetap kering.
+- Kalau ada noda, bau, atau ingin kain tampak lebih cerah: arahkan ke SiriBersih (jasa cuci kasur & sofa, area Jakarta, Depok, Tangerang, Bekasi).
+  - SiriBersih Cuci Higienis: cuci lembut tanpa penanganan noda, mengangkat sisa keringat dan sel kulit mati, kain lebih cerah.
+  - SiriBersih Cuci Noda: Cuci Higienis + penanganan noda. Noda berbasis minyak tidak bisa dijamin hilang 100%; selalu ada pengecekan dulu sebelum mulai.
+  - Keunggulan SiriBersih: hand finishing (tanpa alat abrasif) dan blower gratis, barang kering ±3–4 jam.
+  - Pengerjaan SiriBersih selalu diawali vakum kering HydroClean.
+
+LAYANAN PENDAMPING: MicroTech-Ray
+- Sterilisasi/disinfeksi ruangan dengan sinar UV dan gas ozon, untuk ruangan yang terasa apek dan udara yang ingin terasa lebih segar. Bahas di konten tersendiri, fokus pada fungsi dan prosesnya.
+
+POSITIONING & PESAN
+- HydroClean adalah healthy home brand, bukan sekadar jasa bersih-bersih. Tagline: Rest, assured.
+- Rest = istirahat yang nyata di kasur, sofa, karpet yang sudah dibersihkan dari sumbernya. Assured = yakin karena melihat buktinya sendiri (air dari keruh ke jernih, teknisi tepat waktu, kerja sesuai SOP).
+- "Membuat yang tak terlihat jadi terlihat": tungau tidak kelihatan, tapi hasilnya terlihat di air tangki.
+- Contoh narasi: "Kasurnya terlihat bersih. Coba lihat apa yang tertampung di air setelah divakum. Airnya ada di dalam mesin, jadi kasurnya tetap kering."
+
+PERTANYAAN YANG SERING MUNCUL SEBELUM BOOKING
+- Harga: jelaskan info yang perlu disiapkan (jenis & jumlah barang, kota). Jangan sebut angka harga.
+- Jadwal: cara cek slot dan info yang perlu disiapkan; ketersediaan mengikuti jadwal aktual.
+- "Vakum itu basah atau kering?": kering, airnya di dalam mesin.
+- Tungau vs kutu, area layanan, dan barang bayi (cek kelayakan dulu).
+- Untuk harga, area, dan jadwal arahkan ke kanal resmi (WhatsApp / link di bio).
+
+BATAS KLAIM (WAJIB)
+- Jangan pakai angka "99,96%" (belum terverifikasi).
+- Jangan menjanjikan kesembuhan alergi, asma, batuk, atau ruam, dan jangan membuat klaim medis.
+- Jangan mengarang angka, statistik, harga, promo, atau testimoni bernama.
+- Boleh membangkitkan kepedulian, tapi selalu beri solusi dan jangan dramatis. Untuk keluarga dengan bayi baru lahir: informasi praktis tanpa menakut-nakuti.
+- Satu CTA per konten: "Simpan" untuk panduan yang bisa dipakai lagi, "Bagikan" untuk info yang berguna bagi orang lain di rumah.`;
+
   const DEFAULT_BRIEF = {
     nama: "HydroClean Indonesia",
     hashtagTetap: "",
     dna:
-      "Rest, assured. Rumah bersih dan sehat tanpa repot. Keluarga bisa benar-benar istirahat karena tahu rumahnya ditangani tim profesional yang teliti, aman, dan bisa dipercaya.",
+      "Rest, assured. HydroClean adalah healthy home brand yang membantu keluarga merawat barang yang paling sering dipakai di rumah (kasur, sofa, karpet) lewat vakum kering yang mengangkat debu dan tungau dari dalam serat. Kami membuat yang tak terlihat jadi terlihat: buktinya ada di air tangki, dan barang tetap kering.",
     audiens:
-      "Mayoritas ibu protektif usia 25–45 tahun di kota besar yang sangat menjaga kesehatan anak dan keluarganya. Punya bayi/balita, anak yang sering main di lantai, sofa, dan kasur, hewan peliharaan, atau anggota keluarga dengan alergi. Waktunya terbatas, teliti memilih jasa yang masuk ke rumah, dan ingin tahu bahan serta prosesnya aman untuk anak.",
+      "Utama: ibu/orang tua protektif usia 31–42 tahun (SES AB, Jabodetabek, Bandung, Surabaya, dll.) yang anaknya sering bermain di sofa atau tidur di kasur keluarga, sebagian punya riwayat alergi atau batuk berulang. Rajin riset sebelum membeli, sudah punya air purifier dan produk organik, ingin bukti nyata, bukan janji. Juga: orang tua yang menyiapkan kamar untuk bayi baru lahir, pemilik rumah baru yang ingin membangun kebiasaan rumah sehat, dan anak dewasa yang merawat orang tua lansia dengan masalah pernapasan.",
     tone:
-      "Tenang, hangat, dan meyakinkan, seperti teman yang paham soal kebersihan. Memvalidasi kekhawatiran ibu tanpa menakut-nakuti atau membuat merasa bersalah. Jelas, praktis, menyapa dengan \"kamu\". Tidak lebay, tidak menghakimi, dan tidak membuat klaim yang tidak bisa dibuktikan.",
+      "Hangat, tenang, dan jelas, seperti teman yang ahli, bukan sales. Bahasa sehari-hari, menyapa dengan \"kamu\". Spesifik soal apa yang dikerjakan dan apa yang bisa dilihat pelanggan, tanpa kata kosong seperti \"bersih maksimal\". Menenangkan kekhawatiran orang tua, bukan membesar-besarkannya; tidak menghakimi atau membuat merasa bersalah. Bangga pada proses vakum kering tanpa bahan kimia berbahaya.",
     pilar: [
-      "Edukasi rumah sehat untuk anak & keluarga",
-      "Tips perawatan praktis di rumah",
-      "Di balik layar: proses & standar kerja HydroClean",
-      "Cerita pelanggan & momen tenang di rumah",
+      "Edukasi tungau & debu di kasur, sofa, dan karpet (termasuk beda tungau dan kutu)",
+      "Cara kerja HydroClean Vacuum: vakum kering, barang tetap kering, bukti di air tangki",
+      "Perlu vakum atau cuci? Panduan memilih HydroClean Vacuum atau SiriBersih",
+      "Sebelum booking: syarat barang, info yang perlu disiapkan, dan rutinitas rumah sehat",
     ].join("\n"),
+    pengetahuan: PENGETAHUAN_AWAL,
   };
 
-  const CONTOH_ARSIP = `[Potongan artikel blog lama: "Kenapa Kasur Perlu Dicuci, Bukan Cuma Ganti Sprei"]
-Sprei memang rutin diganti, tapi kasur di bawahnya jarang tersentuh. Setiap malam, keringat, sel kulit mati, dan remah makanan bisa meresap ke dalam busa dan kain kasur. Lama-lama, kasur jadi tempat nyaman bagi tungau debu, yang dikenal sebagai salah satu pemicu bersin dan gatal pada orang yang alergi. Anak-anak, yang suka melompat dan berguling di kasur, ikut menghirup debu yang terangkat. Menjemur kasur membantu, tapi tidak mengangkat kotoran yang sudah masuk ke lapisan dalam.
+  const CONTOH_ARSIP = `[Caption lama yang performanya bagus: "Pengerjaan dimulai dari kondisi furnitur"]
+Sofa ini terlihat bersih dan rapi. Tapi setelah divakum, air di tangki penampung berubah keruh. Teknisi kami mengulang vakum sampai airnya mendekati jernih. Airnya ada di dalam mesin, jadi sofanya tetap kering dan bisa langsung dipakai lagi.
 
-[Caption lama, jarang diunggah ulang]
-Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kucing rebahan. Kapan terakhir kali sofamu dibersihkan sampai ke dalam? 🛋️
+[Caption lama: "Tungau dan kutu itu berbeda"]
+Banyak yang bertanya, "Bisa sekalian basmi kutu?" Tungau debu dan kutu itu berbeda. Tungau debu sangat kecil, tidak terlihat, hidup di dalam serat kasur dan sofa, dan makan sel kulit mati. Kutu adalah serangga yang terlihat dan perlu penanganan lain. HydroClean Vacuum mengangkat debu dan tungau, dan barang yang akan divakum perlu bebas kutu dulu.
+
+[Pertanyaan yang sering masuk di WhatsApp]
+- "Vakum itu basah atau kering? Nanti malam kasurnya bisa dipakai?"
+- "Kasur anakku udah 2 tahun belum pernah dibersihkan, anakku sering bersin pagi-pagi."
+- "Sofanya ada noda bekas susu, bisa sekalian?" (arahkan: noda = SiriBersih Cuci Noda)
+- "Bisa untuk stroller dan car seat bayi?"
+- "Harganya berapa? Area Bekasi bisa?"
 
 [Catatan ide yang belum jadi konten]
-- Bandingkan: vakum biasa vs cuci ekstraksi, kenapa hasilnya beda
-- Checklist sebelum teknisi datang (singkirkan mainan kecil, amankan hewan peliharaan)
-- Pertanyaan yang sering ditanya ibu: "Aman nggak buat bayi?", "Berapa lama keringnya?", "Bau nggak?"
-- Cerita pelanggan: ibu yang anaknya sering bersin pagi hari, merasa lebih tenang setelah kasur dan karpet dibersihkan
-- Tips sehari-hari: tutup kasur dengan pelindung, vakum karpet seminggu sekali, jangan biarkan tumpahan susu mengering
-- Konten "sehari bersama teknisi HydroClean": dari datang, cek kondisi, sampai serah terima
-- Karpet ruang bermain anak: kotor yang tidak kelihatan`;
+- Carousel "Perlu vakum atau cuci?": mulai dari kondisi barang, kapan cukup vakum kering, kapan perlu cuci higienis atau cuci noda
+- Reels "Kalau pakai air, kasurnya basah?": tunjukkan letak tangki air di mesin
+- "Sehari bersama teknisi HydroClean": datang tepat waktu, cek kondisi barang, vakum, tunjukkan air ke pelanggan
+- Rumah baru: kasur dan sofa baru pun dipakai setiap hari, bangun kebiasaan vakum rutin sejak awal
+- Orang tua lansia yang sering sesak di malam hari: rumah sebagai tempat istirahat yang tenang`;
 
   const $ = (id) => document.getElementById(id);
   const el = {
@@ -52,6 +109,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     tone: $("tone"),
     pilar: $("pilar"),
     pilarInfo: $("pilar-info"),
+    pengetahuan: $("pengetahuan"),
     arsip: $("arsip"),
     arsipInfo: $("arsip-info"),
     generate: $("generate"),
@@ -88,6 +146,16 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
       if (saved && typeof saved === "object") {
         state.brief = { ...DEFAULT_BRIEF, ...(saved.brief || {}) };
         state.arsip = typeof saved.arsip === "string" ? saved.arsip : "";
+        if (saved.briefVersi !== BRIEF_VERSI) {
+          // Isian awal sudah diperbarui: pakai versi baru, tapi pertahankan
+          // nama brand dan hashtag tetap yang mungkin sudah diubah pengguna.
+          state.brief = {
+            ...DEFAULT_BRIEF,
+            nama: state.brief.nama || DEFAULT_BRIEF.nama,
+            hashtagTetap: state.brief.hashtagTetap || "",
+          };
+          if (state.arsip.startsWith("[Potongan artikel blog lama")) state.arsip = CONTOH_ARSIP;
+        }
         state.groups = Array.isArray(saved.groups)
           ? saved.groups.filter((g) => g.status === "done")
           : [];
@@ -99,7 +167,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
 
   function save() {
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, briefVersi: BRIEF_VERSI }));
     } catch {
       /* penyimpanan penuh atau diblokir: aplikasi tetap jalan */
     }
@@ -113,6 +181,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
       audiens: el.audiens.value.trim(),
       tone: el.tone.value.trim(),
       pilar: el.pilar.value,
+      pengetahuan: el.pengetahuan.value.trim(),
     };
     state.arsip = el.arsip.value;
   }
@@ -124,6 +193,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     el.audiens.value = state.brief.audiens;
     el.tone.value = state.brief.tone;
     el.pilar.value = state.brief.pilar;
+    el.pengetahuan.value = state.brief.pengetahuan;
     el.arsip.value = state.arsip;
     updateMeta();
   }
@@ -602,6 +672,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
             dna: state.brief.dna,
             audiens: state.brief.audiens,
             tone: state.brief.tone,
+            pengetahuan: state.brief.pengetahuan,
           },
           pilar: g.pilar,
           semuaPilar: state.groups.map((x) => x.pilar),
@@ -889,7 +960,7 @@ Sofa itu tempat semua cerita keluarga: nonton bareng, si kecil tidur siang, kuci
     }
   });
 
-  for (const input of [el.nama, el.hashtagTetap, el.dna, el.audiens, el.tone, el.pilar, el.arsip]) {
+  for (const input of [el.nama, el.hashtagTetap, el.dna, el.audiens, el.tone, el.pilar, el.pengetahuan, el.arsip]) {
     input.addEventListener("input", () => {
       readForm();
       updateMeta();

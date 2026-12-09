@@ -11,6 +11,7 @@ const MODEL = "claude-opus-5-5";
 // Batas input supaya biaya per klik tetap terkendali.
 const MAX_ARSIP = 40000; // karakter
 const MAX_FIELD = 1500; // karakter per isian brief
+const MAX_PENGETAHUAN = 12000; // karakter pengetahuan layanan
 const MAX_DRAF_PER_PILAR = 12;
 
 // Pilihan desain yang boleh dipilih AI (harus sama dengan yang dikenal public/slides.js).
@@ -77,9 +78,12 @@ Arah visual tiap slide (isi untuk SEMUA slide):
 - "ikon": ikon yang paling cocok dengan isi slide: tetes (air/bersih), rumah, kasur, sofa, karpet, anak, perisai (aman/perlindungan), daun (alami/lembut), jam (waktu/rutin), centang (selesai/checklist), hati (peduli/keluarga), tanya (pertanyaan), kilau (bersih berkilau), lampu (ide/tips), kalender (jadwal).
 
 Prinsip isi:
+- Kalau ada PENGETAHUAN LAYANAN, itu adalah fakta resmi brand dan sumber kebenaran utama. Setiap draf harus nyambung dengan layanan yang benar-benar ditawarkan, cara kerjanya, dan batas klaimnya. Kalau bahan arsip bertentangan dengan pengetahuan layanan (misalnya menjanjikan sesuatu yang bukan cakupan layanan), ikuti pengetahuan layanan.
+- Bahas satu layanan per draf supaya caption, visual, dan ajakan bertindak membahas hal yang sama. Sebut nama layanannya dengan tepat.
 - Bersumber dari bahan arsip. Kalau bahan kurang, kembangkan dari pengetahuan umum yang aman dan masuk akal, tapi jangan mengarang angka, statistik, harga, promo, testimoni bernama, atau klaim medis/ilmiah yang spesifik.
 - Ikuti brand brief (DNA, audiens, tone) dengan ketat.
-- Setiap draf harus punya sudut pandang yang jelas berbeda satu sama lain.`;
+- Setiap draf harus punya sudut pandang yang jelas berbeda satu sama lain.
+- Angka atau fakta teknis hanya boleh dipakai kalau tertulis di pengetahuan layanan atau bahan arsip, dan tidak dilarang oleh batas klaim.`;
 
 export default {
   async fetch(request, env) {
@@ -125,6 +129,10 @@ async function handleGenerate(request, env) {
       return json({ error: "Isian brief tidak lengkap atau terlalu panjang." }, 400);
     }
   }
+  const pengetahuan = typeof brief.pengetahuan === "string" ? brief.pengetahuan.trim() : "";
+  if (pengetahuan.length > MAX_PENGETAHUAN) {
+    return json({ error: "Pengetahuan layanan terlalu panjang (maks. 12.000 karakter)." }, 400);
+  }
   const pilar = typeof body.pilar === "string" ? body.pilar.trim() : "";
   const semuaPilar = Array.isArray(body.semuaPilar)
     ? body.semuaPilar.filter((p) => typeof p === "string").slice(0, 12)
@@ -169,7 +177,12 @@ Brand DNA: ${brief.dna}
 Target audiens: ${brief.audiens}
 Tone: ${brief.tone}
 Semua pilar konten brand: ${semuaPilar.join("; ") || pilar}
-
+${pengetahuan ? `
+PENGETAHUAN LAYANAN (fakta resmi brand, sumber kebenaran utama)
+<pengetahuan>
+${pengetahuan}
+</pengetahuan>
+` : ""}
 TUGAS
 Buat tepat ${jumlah} draf carousel untuk pilar konten: "${pilar}".
 Draf lain untuk pilar-pilar lain dibuat terpisah, jadi fokuslah pada pilar ini saja dan pilih sudut yang paling cocok dengan pilar ini.
