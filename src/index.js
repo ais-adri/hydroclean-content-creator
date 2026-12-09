@@ -302,7 +302,13 @@ async function handleAmbilLink(request) {
     return json({ error: "Halaman tidak bisa dibuka. Cek linknya atau coba lagi." }, 502);
   }
   if (!res.ok) {
-    return json({ error: `Halaman menolak dibuka (kode ${res.status}). Salin teksnya manual saja.` }, 502);
+    const pesan =
+      res.status === 404 || res.status === 410
+        ? "Halaman tidak ditemukan. Cek lagi linknya (mungkin salah ketik atau artikelnya sudah dihapus)."
+        : res.status === 401 || res.status === 403 || res.status === 429
+          ? "Situs ini memblokir pembacaan otomatis. Buka artikelnya, salin teksnya, lalu tempel di kotak arsip."
+          : `Situsnya sedang bermasalah (kode ${res.status}). Coba lagi nanti atau salin teksnya manual.`;
+    return json({ error: pesan }, 502);
   }
   const type = res.headers.get("content-type") || "";
   if (type.includes("text/plain")) {
